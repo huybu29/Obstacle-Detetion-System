@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Traffic Sentinel - ITS Dashboard</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #10b981; 
+            --danger-color: #ef4444;
+            --warning-color: #f59e0b; 
+            --bg-color: #f3f4f6; 
+            --card-bg: #ffffff;
+            --text-main: #111827;
+            --text-sub: #6b7280;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+        }
+
+      
+        .navbar {
+            background-color: var(--card-bg);
+            box-shadow: var(--shadow);
+            padding: 0.8rem 1.5rem;
+        }
+        .brand-logo {
+            font-weight: 700;
+            font-size: 1.25rem;
+            color: var(--primary-color);
+            display: flex;
+            align-items: center;
+        }
+        .status-pill {
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .status-online { background-color: #d1fae5; color: #065f46; }
+        .status-paused { background-color: #fef3c7; color: #92400e; }
+
+        /* Card Styling */
+        .custom-card {
+            background-color: var(--card-bg);
+            border-radius: 16px;
+            border: none;
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+        .card-header-clean {
+            background-color: transparent;
+            border-bottom: 1px solid #f0f0f0;
+            padding: 1rem 1.5rem;
+            font-weight: 600;
+            font-size: 1rem;
+            color: var(--text-main);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* Video Area */
+        .video-wrapper {
+            position: relative;
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            aspect-ratio: 16/9;
+        }
+        .video-feed { width: 100%; height: 100%; object-fit: cover; }
+        .live-indicator {
+            position: absolute;
+            top: 15px; right: 15px;
+            background: rgba(239, 68, 68, 0.9);
+            color: white;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            animation: pulse 2s infinite;
+        }
+
+        
+        .log-container {
+            height: calc(220vh - 200px); 
+          overflow-y: auto;    
+       
+    padding: 0 10px 10px 0;
+        }
+        .log-card {
+            display: flex;
+            align-items: center;
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 10px;
+            margin-bottom: 12px;
+            transition: all 0.2s ease;
+        }
+        .log-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border-color: var(--primary-color);
+        }
+        .log-thumb {
+            width: 70px;
+            height: 70px;
+            border-radius: 8px;
+            object-fit: cover;
+            margin-right: 12px;
+            background-color: #f3f4f6;
+        }
+        .log-info { flex: 1; }
+        .log-title {
+            font-weight: 600;
+            font-size: 0.95rem;
+            margin-bottom: 2px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .log-meta {
+            font-size: 0.8rem;
+            color: var(--text-sub);
+            margin-bottom: 6px;
+        }
+        .progress-micro {
+            height: 4px;
+            border-radius: 2px;
+            background-color: #e5e7eb;
+            overflow: hidden;
+        }
+        .progress-bar-custom { height: 100%; border-radius: 2px; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
+        
+        /* Control Buttons */
+        .btn-upload { background-color: var(--primary-color); color: white; border: none; }
+        .btn-upload:hover { background-color: #059669; color: white;}
+    </style>
+</head>
+<body>
+
+<nav class="navbar sticky-top">
+    <div class="container-fluid">
+        <div class="brand-logo">
+            OBSTACLE TRAFFIC DETECTION
+        </div>
+        
+        <div class="d-flex align-items-center gap-3">
+            <div class="d-none d-md-block text-secondary fw-bold" style="font-size: 0.9rem">
+                <i class="far fa-clock me-1"></i> <span id="clock">00:00:00</span>
+            </div>
+            <div class="status-pill status-online" id="system-status-badge">
+                <span class="dot">●</span> <span id="system-status-text">Server: Connected</span>
+            </div>
+            <div class="status-pill status-online">
+                <span class="dot">●</span> Camera: Live
+            </div>
+           
+        </div>
+    </div>
+</nav>
+
+<div class="container-fluid mt-4 px-4">
+    <div class="row">
+        <div class="col-lg-8 col-xl-9">
+            
+            <div class="custom-card p-3">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h5 class="m-0 fw-bold">Live Feed Monitoring</h5>
+                      
+                    </div>
+                    <div class="d-flex gap-2">
+                        <form action="/upload" method="post" enctype="multipart/form-data" class="d-flex gap-2">
+                            <input type="file" name="file" class="form-control form-control-sm" accept="video/*" style="width: 200px;" required>
+                            <button type="submit" class="btn btn-sm btn-upload fw-bold"> Upload</button>
+                        </form>
+                        <form action="/use_webcam" method="post">
+                            <button type="submit" class="btn btn-sm btn-info text-white fw-bold">
+                                <i class="fas fa-camera"></i> Dùng Webcam
+                            </button>
+                        </form>
+                        <button class="btn btn-sm btn-light border fw-bold" onclick="togglePause()" id="btnPause">
+                            Start
+                        </button>
+                    </div>
+                </div>
+
+                <div class="video-wrapper">
+                    <div class="live-indicator">LIVE</div>
+                    <img src="{{ url_for('video_feed') }}" class="video-feed" id="videoElement">
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-12 mb-3">
+                    <div class="custom-card h-100">
+                        <div class="card-header-clean">
+                            <span><i class="fas fa-wave-square me-2 text-primary"></i>Lưu lượng Giao thông (Realtime)</span>
+                        </div>
+                        <div class="card-body">
+                             <canvas id="flowChart" style="max-height: 200px; width: 100%;"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <div class="custom-card h-200">
+                        <div class="card-header-clean">
+                            <span><i class="fas fa-chart-pie me-2 text-info"></i>Phân loại Phương tiện</span>
+                        </div>
+                        <div class="card-body d-flex justify-content-center">
+                            <div style="height: 400px; width: 400px;">
+                                <canvas id="objChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <div class="custom-card h-100">
+                        <div class="card-header-clean">
+                            <span><i class="fas fa-shield-alt me-2 text-danger"></i>Mức độ Rủi ro</span>
+                        </div>
+                        <div class="card-body">
+                            <canvas id="dangerChart" style="max-height: 180px;"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4 col-xl-3">
+            <div class="custom-card h-100" style="min-height: 85vh;">
+                <div class="card-header-clean bg-white sticky-top">
+                    <span><i class="fas fa-history me-2"></i>Nhật ký phát hiện</span>
+                    <span class="badge bg-light text-dark border" id="alert-count">0</span>
+                </div>
+                
+                <div class="card-body p-2 log-container">
+                    <div id="log-list">
+                        </div>
+                </div>
+                <div class="p-3 border-top text-center">
+                    <button class="btn btn-sm btn-outline-secondary w-100">Export CSV</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 1. ĐỒNG HỒ
+    setInterval(() => {
+        document.getElementById('clock').innerText = new Date().toLocaleTimeString();
+    }, 1000);
+
+    // 2. PAUSE BUTTON LOGIC
+    function togglePause() {
+        fetch('/toggle_pause', { method: 'POST' })
+            .then(res => res.json())
+            .then(data => {
+                const btn = document.getElementById('btnPause');
+                const badge = document.getElementById('system-status-badge');
+                const text = document.getElementById('system-status-text');
+                
+                if(data.paused) {
+                    btn.innerHTML = '<i class="fas fa-play"></i> Resume';
+                    btn.classList.add('text-success');
+                    badge.className = 'status-pill status-paused';
+                    text.innerText = "Server: Paused";
+                } else {
+                    btn.innerHTML = '<i class="fas fa-pause"></i> Pause';
+                    btn.classList.remove('text-success');
+                    badge.className = 'status-pill status-online';
+                    text.innerText = "Server: Connected";
+                }
+            });
+    }
+
+    Chart.defaults.color = '#6b7280';
+    Chart.defaults.borderColor = '#e5e7eb';
+
+    const ctx1 = document.getElementById('objChart').getContext('2d');
+    const objChart = new Chart(ctx1, {
+        type: 'doughnut',
+        data: {
+            labels: ['Loading...'],
+            datasets: [{ data: [1], backgroundColor: ['#3b82f6', '#ef4444', '#f59e0b', '#10b981'], borderWidth: 2 }]
+        },
+        options: { 
+            responsive: true, 
+            maintainAspectRatio: false, 
+            cutout: '65%', 
+            plugins: { 
+                legend: { 
+                    display: true,       
+                    position: 'right',   
+                    labels: {
+                        
+                      
+                        padding: 15,        
+                        font: {
+                            size: 20         
+                        }
+                    }
+                } 
+            } 
+        }
+    });
+
+    const ctx2 = document.getElementById('dangerChart').getContext('2d');
+    const dangerChart = new Chart(ctx2, {
+        type: 'bar',
+        data: {
+            labels: ['Safe', 'Warn', 'Danger'],
+            datasets: [{ label: 'Count', data: [0, 0, 0], backgroundColor: ['#10b981', '#f59e0b', '#ef4444'], borderRadius: 4 }]
+        },
+        options: { 
+            responsive: true, 
+            maintainAspectRatio: false,
+            scales: { y: { beginAtZero: true, grid: { display: true, drawBorder: false } }, x: { grid: { display: false } } },
+            plugins: { legend: { display: false } } 
+        }
+    });
+
+    const ctx3 = document.getElementById('flowChart').getContext('2d');
+    const flowChart = new Chart(ctx3, {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [{
+                label: 'Vehicles/Min',
+                data: [],
+                borderColor: '#10b981',
+                backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                borderWidth: 2,
+                tension: 0.4,
+                fill: true,
+                pointRadius: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { beginAtZero: true }, x: { grid: { display: false } } },
+            plugins: { legend: { display: false } }
+        }
+    });
+
+  
+    function updateData() {
+        
+        fetch('/api/warnings')
+            .then(response => response.json())
+            .then(data => {
+                const logList = document.getElementById('log-list');
+                document.getElementById('alert-count').innerText = data.length;
+                logList.innerHTML = '';
+                
+                data.forEach(row => {
+                   
+                    let isDanger = row.distance < 5.0;
+                    let colorClass = isDanger ? 'text-danger' : 'text-warning';
+                    let barColor = isDanger ? '#ef4444' : '#f59e0b';
+                    let labelStatus = isDanger ? 'Nguy hiểm' : 'Cảnh báo';
+
+                    
+                    let percent = Math.min(100, Math.max(10, (15 - row.distance) * 10));
+
+                    
+                    const cardHTML = `
+                        <div class="log-card">
+                            <img src="/static/${row.image_path}" class="log-thumb" onclick="window.open(this.src)">
+                            <div class="log-info">
+                                <div class="log-title">
+                                    <span class="${colorClass}">${labelStatus}: ${row.obj_name}</span>
+                                    <small class="text-muted">${row.timestamp.split(' ')[1]}</small>
+                                </div>
+                                <div class="log-meta">
+                                    Khoảng cách: <strong>${row.distance}m</strong>
+                                </div>
+                                <div class="progress-micro">
+                                    <div class="progress-bar-custom" style="width: ${percent}%; background-color: ${barColor}"></div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    logList.insertAdjacentHTML('beforeend', cardHTML);
+                });
+            })
+            .catch(error => console.error(error));
+
+     
+        fetch('/api/stats')
+            .then(response => response.json())
+            .then(stats => {
+                if(stats.obj_chart.labels.length > 0) {
+                    objChart.data.labels = stats.obj_chart.labels;
+                    objChart.data.datasets[0].data = stats.obj_chart.data;
+                    objChart.update();
+                }
+                if (stats.danger_chart) {
+                    dangerChart.data.datasets[0].data = [
+                        stats.danger_chart.safe, 
+                        stats.danger_chart.warning, 
+                        stats.danger_chart.danger
+                    ];
+                    dangerChart.update();
+                }
+            });
+
+        fetch('/api/flow')
+            .then(response => response.json())
+            .then(flowData => {
+                flowChart.data.labels = flowData.labels;
+                flowChart.data.datasets[0].data = flowData.data;
+                flowChart.update();
+            });
+    }
+
+    setInterval(updateData, 2000);
+    updateData();
+</script>
+
+</body>
+</html>
